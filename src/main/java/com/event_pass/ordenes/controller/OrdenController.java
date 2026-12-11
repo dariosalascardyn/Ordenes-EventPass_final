@@ -19,7 +19,7 @@ import com.event_pass.ordenes.service.OrdenService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/ordenes")
+@RequestMapping({"/api/v1/ordenes", "/ordenes"})
 @RequiredArgsConstructor
 public class OrdenController {
 

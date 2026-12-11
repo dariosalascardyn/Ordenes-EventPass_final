@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
@@ -28,6 +29,9 @@ public class TicketsClient {
     @Value("${servicios.tickets.url:http://localhost:8081}")
     private String ticketsUrl;
 
+    @Value("${app.internal.service-key:${INTERNAL_SERVICE_KEY:}}")
+    private String serviceKey;
+
     public List<TicketDTO> emitirTickets(
         Long ordenId,
         Long usuarioId,
@@ -35,10 +39,16 @@ public class TicketsClient {
         Integer cantidad,
         String authorization
     ) {
-        String url = ticketsUrl + "/interno/tickets";
+        String url = ticketsUrl + "/api/v1/interno/emisiones";
         TicketEmisionRequestDTO request = new TicketEmisionRequestDTO(ordenId, usuarioId, eventoId, cantidad);
         HttpHeaders headers = new HttpHeaders();
-        headers.set(HttpHeaders.AUTHORIZATION, authorization);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (serviceKey != null && !serviceKey.isBlank()) {
+            headers.set("X-EventPass-Service-Key", serviceKey);
+        }
+        if (authorization != null && !authorization.isBlank()) {
+            headers.set(HttpHeaders.AUTHORIZATION, authorization);
+        }
 
         try {
             ResponseEntity<EmisionTicketsResponseDTO> response = restTemplate.exchange(
