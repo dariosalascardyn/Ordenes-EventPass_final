@@ -1,0 +1,75 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: db_ordenes
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en .env}"
+      MYSQL_USER: "${DB_USERNAME:?Define DB_USERNAME en .env}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:?Define DB_PASSWORD en .env}"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - backend
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'mysqladmin ping --host=127.0.0.1 --user=root --password="$${MYSQL_ROOT_PASSWORD}" --silent',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.labels.eventpass_db == true
+      restart_policy:
+        condition: any
+
+  ordenes:
+    image: "${ORDENES_IMAGE:?Define ORDENES_IMAGE en .env}"
+    environment:
+      SERVER_PORT: "8083"
+      DB_URL: jdbc:mysql://mysql:3306/db_ordenes?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: "${DB_USERNAME:?Define DB_USERNAME en .env}"
+      DB_PASSWORD: "${DB_PASSWORD:?Define DB_PASSWORD en .env}"
+      EVENTOS_URL: "${EVENTOS_URL:-http://eventos:8084}"
+      TICKETS_URL: "${TICKETS_URL:-http://tickets:8081}"
+      JWT_SECRET_BASE64: "${JWT_SECRET_BASE64:?Define JWT_SECRET_BASE64 en .env}"
+      JWT_ISSUER: "${JWT_ISSUER:-eventpass-users}"
+    ports:
+      - target: 8083
+        published: 8083
+        protocol: tcp
+        mode: ingress
+    networks:
+      - backend
+    read_only: true
+    volumes:
+      - type: tmpfs
+        target: /tmp
+    deploy:
+      replicas: 2
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+        failure_action: rollback
+      rollback_config:
+        parallelism: 1
+        order: stop-first
+      restart_policy:
+        condition: any
+      resources:
+        limits:
+          memory: 768M
+
+volumes:
+  mysql-data:
+
+networks:
+  backend:
+    driver: overlay
